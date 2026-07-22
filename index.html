@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blue & White Chess</title>
+    <style>
+        :root {
+            --primary-bg: #1a1e29;
+            --secondary-bg: #252b3b;
+            --accent-blue: #3b82f6;
+            --light-square: #e2e8f0;
+            --dark-square: #3b82f6;
+            --selected-square: #f59e0b;
+            --valid-move: #10b981;
+            --valid-capture: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--primary-bg);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        header h1 {
+            color: var(--accent-blue);
+            font-size: 2.2rem;
+            margin-bottom: 5px;
+        }
+
+        .game-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        @media (min-width: 850px) {
+            .game-layout {
+                grid-template-columns: 1fr 300px;
+            }
+        }
+
+        .board-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: 100%;
+            max-width: 560px;
+            aspect-ratio: 1 / 1;
+            border: 4px solid var(--secondary-bg);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        .square {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: clamp(2rem, 5vw, 3.2rem);
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+        }
+
+        .square.light {
+            background-color: var(--light-square);
+        }
+
+        .square.dark {
+            background-color: var(--dark-square);
+        }
+
+        .square.selected {
+            background-color: var(--selected-square) !important;
+        }
+
+        .square.last-move {
+            background-color: rgba(245, 158, 11, 0.4) !important;
+        }
+
+        .square.valid-move::after {
+            content: '';
+            width: 25%;
+            height: 25%;
+            background-color: var(--valid-move);
+            border-radius: 50%;
+            opacity: 0.8;
+        }
+
+        .square.valid-capture::after {
+            content: '';
+            position: absolute;
+            width: 85%;
+            height: 85%;
+            border: 4px solid var(--valid-capture);
+            border-radius: 50%;
+            box-sizing: border-box;
+        }
+
+        .piece {
+            z-index: 2;
+            transition: transform 0.1s ease;
+        }
+
+        .white-piece {
+            color: #ffffff;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+        }
+
+        .black-piece {
+            color: #0f172a;
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.2);
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background-color: var(--secondary-bg);
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        .player-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 15px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            border-left: 4px solid transparent;
+        }
+
+        .player-card.active {
+            border-left-color: var(--accent-blue);
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+
+        .status-box {
+            text-align: center;
+            padding: 12px;
+            background-color: var(--primary-bg);
+            border-radius: 6px;
+            font-weight: bold;
+            color: var(--accent-blue);
+        }
+
+        .move-history {
+            flex-grow: 1;
+            min-height: 200px;
+            max-height: 300px;
+            background-color: var(--primary-bg);
+            border-radius: 6px;
+            padding: 10px;
+            overflow-y: auto;
+        }
+
+        .move-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .move-number {
+            color: var(--accent-blue);
+            font-weight: bold;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            background-color: var(--accent-blue);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        button.secondary {
+            background-color: #475569;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background-color: var(--secondary-bg);
+            padding: 25px;
+            border-radius: 8px;
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        .promotion-options {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            font-size: 2.5rem;
+        }
+
+        .promotion-btn {
+            cursor: pointer;
+            padding: 10px;
+            background: var(--primary-bg);
+            border-radius: 6px;
+            transition: transform 0.1s;
+        }
+
+        .promotion-btn:hover {
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <header>
+            <h1>Blue & White Chess</h1>
+        </header>
+
+        <div class="game-layout">
+            <div class="board-container">
+                <div id="chessBoard" class="board"></div>
+            </div>
+
+            <div class="sidebar">
+                <div id="blackPlayer" class="player-card">
+                    <span>Black Player</span>
+                </div>
+
+                <div id="gameStatus" class="status-box">White's Turn</div>
+
+                <div id="whitePlayer" class="player-card active">
+                    <span>White Player</span>
+                </div>
+
+                <div class="move-history">
+                    <div id="moveList" class="move-list"></div>
+                </div>
+
+                <div class="controls">
+                    <button id="undoBtn" class="secondary">Undo</button>
+                    <button id="newGameBtn">New Game</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Promotion Modal -->
+    <div id="promotionModal" class="modal">
+        <div class="modal-content">
+            <h3>Choose Promotion</h3>
+            <div class="promotion-options">
+                <span class="promotion-btn" data-piece="queen">♕</span>
+                <span class="promotion-btn" data-piece="rook">♖</span>
+                <span class="promotion-btn" data-piece="bishop">♗</span>
+                <span class="promotion-btn" data-piece="knight">♘</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="gameOverModal" class="modal">
+        <div class="modal-content">
+            <h2 id="gameOverTitle">Game Over</h2>
+            <p id="gameOverMessage" style="margin: 15px 0; color: var(--text-muted);"></p>
+            <button id="playAgainBtn">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        class Piece {
+            constructor(type, color) {
+                this.type = type; // 'pawn', 'rook', 'knight', 'bishop', 'queen', 'king'
+                this.color = color; // 'white', 'black'
+                this.hasMoved = false;
+            }
+        }
+
+        class ChessGame {
+            constructor() {
+                this.board = Array(8).fill(null).map(() => Array(8).fill(null));
+                this.turn = 'white';
+                this.moveHistory = [];
+                this.lastMove = null;
+                this.gameOver = false;
+                this.promotionPending = null;
+                this.initBoard();
+            }
+
+            initBoard() {
+                const setupOrder = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'];
+
+                // Set up back ranks
+                for (let i = 0; i < 8; i++) {
+                    this.board[0][i] = new Piece(setupOrder[i], 'black');
+                    this.board[1][i] = new Piece('pawn', 'black');
+                    this.board[6][i] = new Piece('pawn', 'white');
+                    this.board[7][i] = new Piece(setupOrder[i], 'white');
+                }
+            }
+
+            getPiece(row, col) {
+                if (row < 0 || row > 7 || col < 0 || col > 7) return null;
+                return this.board[row][col];
+            }
+
+            setPiece(row, col, piece) {
+                this.board[row][col] = piece;
+            }
+
+            getValidMoves(row, col) {
+                const piece = this.getPiece(row, col);
+                if (!piece || piece.color !== this.turn || this.gameOver) return [];
+
+                let candidates = [];
+                switch (piece.type) {
+                    case 'pawn': candidates = this.getPawnMoves(row, col, piece); break;
+                    case 'rook': candidates = this.getLinearMoves(row, col, piece, [[0, 1], [0, -1], [1, 0], [-1, 0]]); break;
+                    case 'knight': candidates = this.getKnightMoves(row, col, piece); break;
+                    case 'bishop': candidates = this.getLinearMoves(row, col, piece, [[1, 1], [1, -1], [-1, 1], [-1, -1]]); break;
+                    case 'queen': candidates = this.getLinearMoves(row, col, piece, [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]); break;
+                    case 'king': candidates = this.getKingMoves(row, col, piece); break;
+                }
+
+                // Filter out moves that leave or put the King in check
+                return candidates.filter(move => !this.moveResultsInCheck(row, col, move.row, move.col, move.special));
+            }
+
+            getPawnMoves(row, col, piece) {
+                const moves = [];
+                const dir = piece.color === 'white' ? -1 : 1;
+                const startRow = piece.color === 'white' ? 6 : 1;
+
+                // Move forward 1
+                if (!this.getPiece(row + dir, col)) {
+                    moves.push({ row: row + dir, col: col });
+                    // Move forward 2
+                    if (row === startRow && !this.getPiece(row + 2 * dir, col)) {
+                        moves.push({ row: row + 2 * dir, col: col });
+                    }
+                }
+
+                // Normal captures
+                for (let dc of [-1, 1]) {
+                    const target = this.getPiece(row + dir, col + dc);
+                    if (target && target.color !== piece.color) {
+                        moves.push({ row: row + dir, col: col + dc });
+                    }
+                }
+
+                // En Passant
+                if (this.lastMove && this.lastMove.piece.type === 'pawn' &&
+                    Math.abs(this.lastMove.from.row - this.lastMove.to.row) === 2 &&
+                    this.lastMove.to.row === row && Math.abs(this.lastMove.to.col - col) === 1) {
+                    moves.push({ row: row + dir, col: this.lastMove.to.col, special: 'enpassant' });
+                }
+
+                return moves;
+            }
+
+            getLinearMoves(row, col, piece, directions) {
+                const moves = [];
+                for (let [dr, dc] of directions) {
+                    let r = row + dr;
+                    let c = col + dc;
+                    while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+                        const target = this.getPiece(r, c);
+                        if (!target) {
+                            moves.push({ row: r, col: c });
+                        } else {
+                            if (target.color !== piece.color) moves.push({ row: r, col: c });
+                            break;
+                        }
+                        r += dr;
+                        c += dc;
+                    }
+                }
+                return moves;
+            }
+
+            getKnightMoves(row, col, piece) {
+                const offsets = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+                const moves = [];
+                for (let [dr, dc] of offsets) {
+                    const r = row + dr, c = col + dc;
+                    if (r >= 0 && r < 8 && c >= 0 && c < 8) {
+                        const target = this.getPiece(r, c);
+                        if (!target || target.color !== piece.color) moves.push({ row: r, col: c });
+                    }
+                }
+                return moves;
+            }
+
+            getKingMoves(row, col, piece) {
+                const moves = [];
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        if (dr === 0 && dc === 0) continue;
+                        const r = row + dr, c = col + dc;
+                        if (r >= 0 && r < 8 && c >= 0 && c < 8) {
+                            const target = this.getPiece(r, c);
+                            if (!target || target.color !== piece.color) moves.push({ row: r, col: c });
+                        }
+                    }
+                }
+
+                // Castling
+                if (!piece.hasMoved && !this.isInCheck(piece.color)) {
+                    // King-side
+                    const rookK = this.getPiece(row, 7);
+                    if (rookK && rookK.type === 'rook' && !rookK.hasMoved &&
+                        !this.getPiece(row, 5) && !this.getPiece(row, 6) &&
+                        !this.isSquareAttacked(row, 5, piece.color) && !this.isSquareAttacked(row, 6, piece.color)) {
+                        moves.push({ row, col: 6, special: 'castle-king' });
+                    }
+                    // Queen-side
+                    const rookQ = this.getPiece(row, 0);
+                    if (rookQ && rookQ.type === 'rook' && !rookQ.hasMoved &&
+                        !this.getPiece(row, 1) && !this.getPiece(row, 2) && !this.getPiece(row, 3) &&
+                        !this.isSquareAttacked(row, 2, piece.color) && !this.isSquareAttacked(row, 3, piece.color)) {
+                        moves.push({ row, col: 2, special: 'castle-queen' });
+                    }
+                }
+
+                return moves;
+            }
+
+            isSquareAttacked(row, col, color) {
+                const enemyColor = color === 'white' ? 'black' : 'white';
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        const p = this.getPiece(r, c);
+                        if (p && p.color === enemyColor) {
+                            let moves = [];
+                            if (p.type === 'pawn') {
+                                const dir = p.color === 'white' ? -1 : 1;
+                                if (r + dir === row && (c - 1 === col || c + 1 === col)) return true;
+                            } else if (p.type === 'king') {
+                                if (Math.abs(r - row) <= 1 && Math.abs(c - col) <= 1) return true;
+                            } else {
+                                if (p.type === 'knight') moves = this.getKnightMoves(r, c, p);
+                                else if (p.type === 'rook') moves = this.getLinearMoves(r, c, p, [[0, 1], [0, -1], [1, 0], [-1, 0]]);
+                                else if (p.type === 'bishop') moves = this.getLinearMoves(r, c, p, [[1, 1], [1, -1], [-1, 1], [-1, -1]]);
+                                else if (p.type === 'queen') moves = this.getLinearMoves(r, c, p, [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]);
+
+                                if (moves.some(m => m.row === row && m.col === col)) return true;
+                            }
+                        }
+                    }
+                }
+                return false;
+            }
+
+            findKing(color) {
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        const p = this.getPiece(r, c);
+                        if (p && p.type === 'king' && p.color === color) return { row: r, col: c };
+                    }
+                }
+                return null;
+            }
+
+            isInCheck(color) {
+                const kingPos = this.findKing(color);
+                return kingPos ? this.isSquareAttacked(kingPos.row, kingPos.col, color) : false;
+            }
+
+            moveResultsInCheck(fromRow, fromCol, toRow, toCol, special) {
+                const piece = this.getPiece(fromRow, fromCol);
+                const target = this.getPiece(toRow, toCol);
+
+                // Simulate move
+                this.setPiece(toRow, toCol, piece);
+                this.setPiece(fromRow, fromCol, null);
+
+                let capturedEp = null;
+                if (special === 'enpassant') {
+                    capturedEp = this.getPiece(fromRow, toCol);
+                    this.setPiece(fromRow, toCol, null);
+                }
+
+                const check = this.isInCheck(piece.color);
+
+                // Undo simulated move
+                this.setPiece(fromRow, fromCol, piece);
+                this.setPiece(toRow, toCol, target);
+                if (special === 'enpassant') {
+                    this.setPiece(fromRow, toCol, capturedEp);
+                }
+
+                return check;
+            }
+
+            makeMove(fromRow, fromCol, toRow, toCol) {
+                const piece = this.getPiece(fromRow, fromCol);
+                const validMoves = this.getValidMoves(fromRow, fromCol);
+                const move = validMoves.find(m => m.row === toRow && m.col === toCol);
+
+                if (!move) return false;
+
+                const captured = this.getPiece(toRow, toCol);
+
+                // Execute move
+                this.setPiece(toRow, toCol, piece);
+                this.setPiece(fromRow, fromCol, null);
+
+                // Handle special moves
+                if (move.special === 'enpassant') {
+                    this.setPiece(fromRow, toCol, null);
+                } else if (move.special === 'castle-king') {
+                    const rook = this.getPiece(fromRow, 7);
+                    this.setPiece(fromRow, 5, rook);
+                    this.setPiece(fromRow, 7, null);
+                    rook.hasMoved = true;
+                } else if (move.special === 'castle-queen') {
+                    const rook = this.getPiece(fromRow, 0);
+                    this.setPiece(fromRow, 3, rook);
+                    this.setPiece(fromRow, 0, null);
+                    rook.hasMoved = true;
+                }
+
+                // Check Pawn Promotion
+                if (piece.type === 'pawn' && (toRow === 0 || toRow === 7)) {
+                    this.promotionPending = { row: toRow, col: toCol, color: piece.color };
+                    this.recordMove(piece, { row: fromRow, col: fromCol }, { row: toRow, col: toCol }, captured, 'queen', move.special);
+                    return 'promotion';
+                }
+
+                piece.hasMoved = true;
+                this.recordMove(piece, { row: fromRow, col: fromCol }, { row: toRow, col: toCol }, captured, null, move.special);
+                this.switchTurn();
+                return true;
+            }
+
+            completePromotion(row, col, pieceType) {
+                const piece = this.getPiece(row, col);
+                if (piece) {
+                    piece.type = pieceType;
+                }
+                this.promotionPending = null;
+                this.switchTurn();
+            }
+
+            recordMove(piece, from, to, captured, promotion, special) {
+                const moveData = { piece: { ...piece }, from, to, captured, promotion, special };
+                this.lastMove = moveData;
+                this.moveHistory.push(moveData);
+            }
+
+            switchTurn() {
+                this.turn = this.turn === 'white' ? 'black' : 'white';
+                this.checkGameState();
+            }
+
+            checkGameState() {
+                let hasValidMoves = false;
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        const p = this.getPiece(r, c);
+                        if (p && p.color === this.turn) {
+                            if (this.getValidMoves(r, c).length > 0) {
+                                hasValidMoves = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (hasValidMoves) break;
+                }
+
+                const inCheck = this.isInCheck(this.turn);
+                if (!hasValidMoves) {
+                    this.gameOver = true;
+                    return inCheck ? 'checkmate' : 'stalemate';
+                }
+                return inCheck ? 'check' : 'active';
+            }
+
+            undoMove() {
+                if (this.moveHistory.length === 0) return false;
+
+                // Simplified undo for primary moves
+                const last = this.moveHistory.pop();
+                const piece = this.getPiece(last.to.row, last.to.col);
+
+                this.setPiece(last.from.row, last.from.col, piece);
+                this.setPiece(last.to.row, last.to.col, last.captured);
+
+                if (last.special === 'enpassant') {
+                    const epRow = last.from.row;
+                    const epCol = last.to.col;
+                    this.setPiece(epRow, epCol, new Piece('pawn', this.turn === 'white' ? 'white' : 'black'));
+                } else if (last.special === 'castle-king') {
+                    const rook = this.getPiece(last.from.row, 5);
+                    this.setPiece(last.from.row, 7, rook);
+                    this.setPiece(last.from.row, 5, null);
+                } else if (last.special === 'castle-queen') {
+                    const rook = this.getPiece(last.from.row, 3);
+                    this.setPiece(last.from.row, 0, rook);
+                    this.setPiece(last.from.row, 3, null);
+                }
+
+                this.turn = last.piece.color;
+                this.lastMove = this.moveHistory[this.moveHistory.length - 1] || null;
+                this.gameOver = false;
+                return true;
+            }
+
+            getMoveNotation(move) {
+                const { piece, from, to, captured, promotion, special } = move;
+                let notation = '';
+
+                if (special === 'castle-king') return 'O-O';
+                if (special === 'castle-queen') return 'O-O-O';
+
+                const pieceSymbols = { rook: 'R', knight: 'N', bishop: 'B', queen: 'Q', king: 'K', pawn: '' };
+                const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+                const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+
+                notation += pieceSymbols[piece.type];
+
+                if (piece.type === 'pawn' && (captured || special === 'enpassant')) {
+                    notation += files[from.col];
+                }
+
+                if (captured || special === 'enpassant') {
+                    notation += 'x';
+                }
+
+                notation += files[to.col] + ranks[to.row];
+
+                if (promotion) {
+                    notation += '=' + pieceSymbols[promotion];
+                }
+
+                return notation;
+            }
+        }
+
+        // ===== UI CONTROLLER =====
+        class ChessUI {
+            constructor() {
+                this.game = new ChessGame();
+                this.selectedSquare = null;
+                this.pieceSymbols = {
+                    white: { king: '♔', queen: '♕', rook: '♖', bishop: '♗', knight: '♘', pawn: '♙' },
+                    black: { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' }
+                };
+
+                this.boardElement = document.getElementById('chessBoard');
+                this.statusElement = document.getElementById('gameStatus');
+                this.moveListElement = document.getElementById('moveList');
+                this.whitePlayerElement = document.getElementById('whitePlayer');
+                this.blackPlayerElement = document.getElementById('blackPlayer');
+
+                this.promotionModal = document.getElementById('promotionModal');
+                this.gameOverModal = document.getElementById('gameOverModal');
+
+                this.initEventListeners();
+                this.renderBoard();
+                this.updateUI();
+            }
+
+            initEventListeners() {
+                document.getElementById('newGameBtn').addEventListener('click', () => this.startNewGame());
+                document.getElementById('playAgainBtn').addEventListener('click', () => {
+                    this.gameOverModal.classList.remove('active');
+                    this.startNewGame();
+                });
+
+                document.getElementById('undoBtn').addEventListener('click', () => {
+                    if (this.game.undoMove()) {
+                        this.selectedSquare = null;
+                        this.renderBoard();
+                        this.updateUI();
+                    }
+                });
+
+                document.querySelectorAll('.promotion-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const pieceType = e.target.getAttribute('data-piece');
+                        if (this.game.promotionPending) {
+                            const { row, col } = this.game.promotionPending;
+                            this.game.completePromotion(row, col, pieceType);
+                            this.promotionModal.classList.remove('active');
+                            this.renderBoard();
+                            this.updateUI();
+                        }
+                    });
+                });
+            }
+
+            startNewGame() {
+                this.game = new ChessGame();
+                this.selectedSquare = null;
+                this.renderBoard();
+                this.updateUI();
+            }
+
+            renderBoard() {
+                this.boardElement.innerHTML = '';
+                const validMoves = this.selectedSquare
+                    ? this.game.getValidMoves(this.selectedSquare.row, this.selectedSquare.col)
+                    : [];
+
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        const square = document.createElement('div');
+                        const isLight = (r + c) % 2 === 0;
+                        square.className = `square ${isLight ? 'light' : 'dark'}`;
+                        square.dataset.row = r;
+                        square.dataset.col = c;
+
+                        // Highlight selected square
+                        if (this.selectedSquare && this.selectedSquare.row === r && this.selectedSquare.col === c) {
+                            square.classList.add('selected');
+                        }
+
+                        // Highlight last move
+                        if (this.game.lastMove) {
+                            if ((this.game.lastMove.from.row === r && this.game.lastMove.from.col === c) ||
+                                (this.game.lastMove.to.row === r && this.game.lastMove.to.col === c)) {
+                                square.classList.add('last-move');
+                            }
+                        }
+
+                        // Highlight legal target moves
+                        const move = validMoves.find(m => m.row === r && m.col === c);
+                        if (move) {
+                            if (this.game.getPiece(r, c) || move.special === 'enpassant') {
+                                square.classList.add('valid-capture');
+                            } else {
+                                square.classList.add('valid-move');
+                            }
+                        }
+
+                        // Render pieces
+                        const piece = this.game.getPiece(r, c);
+                        if (piece) {
+                            const pieceElement = document.createElement('span');
+                            pieceElement.className = `piece ${piece.color}-piece`;
+                            pieceElement.textContent = this.pieceSymbols[piece.color][piece.type];
+                            square.appendChild(pieceElement);
+                        }
+
+                        square.addEventListener('click', () => this.handleSquareClick(r, c));
+                        this.boardElement.appendChild(square);
+                    }
+                }
+            }
+
+            handleSquareClick(row, col) {
+                if (this.game.gameOver) return;
+
+                const clickedPiece = this.game.getPiece(row, col);
+
+                if (this.selectedSquare) {
+                    const { row: sRow, col: sCol } = this.selectedSquare;
+
+                    if (sRow === row && sCol === col) {
+                        this.selectedSquare = null;
+                        this.renderBoard();
+                        return;
+                    }
+
+                    const moveResult = this.game.makeMove(sRow, sCol, row, col);
+
+                    if (moveResult === 'promotion') {
+                        this.promotionModal.classList.add('active');
+                        this.selectedSquare = null;
+                        return;
+                    } else if (moveResult) {
+                        this.selectedSquare = null;
+                        this.renderBoard();
+                        this.updateUI();
+                        return;
+                    }
+                }
+
+                // Select square if it contains a piece belonging to active player
+                if (clickedPiece && clickedPiece.color === this.game.turn) {
+                    this.selectedSquare = { row, col };
+                    this.renderBoard();
+                }
+            }
+
+            updateUI() {
+                // Update player turn active card highlights
+                if (this.game.turn === 'white') {
+                    this.whitePlayerElement.classList.add('active');
+                    this.blackPlayerElement.classList.remove('active');
+                } else {
+                    this.blackPlayerElement.classList.add('active');
+                    this.whitePlayerElement.classList.remove('active');
+                }
+
+                // Game status message & check state
+                const state = this.game.checkGameState();
+                if (state.startsWith('checkmate')) {
+                    const winner = this.game.turn === 'white' ? 'Black' : 'White';
+                    this.statusElement.textContent = `Checkmate! ${winner} wins!`;
+                    this.showGameOver('Checkmate!', `${winner} wins the game.`);
+                } else if (state === 'stalemate') {
+                    this.statusElement.textContent = 'Draw by Stalemate!';
+                    this.showGameOver('Stalemate!', 'The game ends in a draw.');
+                } else if (state === 'check') {
+                    this.statusElement.textContent = `${this.game.turn.toUpperCase()} is in Check!`;
+                } else {
+                    this.statusElement.textContent = `${this.game.turn.charAt(0).toUpperCase() + this.game.turn.slice(1)}'s turn`;
+                }
+
+                // Render Move History List
+                this.moveListElement.innerHTML = '';
+                for (let i = 0; i < this.game.moveHistory.length; i += 2) {
+                    const moveNum = Math.floor(i / 2) + 1;
+                    const whiteMove = this.game.getMoveNotation(this.game.moveHistory[i]);
+                    const blackMove = this.game.moveHistory[i + 1]
+                        ? this.game.getMoveNotation(this.game.moveHistory[i + 1])
+                        : '';
+
+                    const moveRow = document.createElement('div');
+                    moveRow.style.gridColumn = "span 2";
+                    moveRow.innerHTML = `<span class="move-number">${moveNum}.</span> ${whiteMove} ${blackMove ? ' | ' + blackMove : ''}`;
+                    this.moveListElement.appendChild(moveRow);
+                }
+
+                // Auto scroll history to bottom
+                const historyContainer = document.querySelector('.move-history');
+                historyContainer.scrollTop = historyContainer.scrollHeight;
+            }
+
+            showGameOver(title, message) {
+                document.getElementById('gameOverTitle').textContent = title;
+                document.getElementById('gameOverMessage').textContent = message;
+                this.gameOverModal.classList.add('active');
+            }
+        }
+
+        // Initialize game on document load
+        document.addEventListener('DOMContentLoaded', () => {
+            new ChessUI();
+        });
+    </script>
+</body>
+
+</html>
